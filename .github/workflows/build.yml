@@ -47,40 +47,40 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          p = Path("mod.json")
-          data = json.loads(p.read_text())
+
+          metadata = Path("mod.json")
+          data = json.loads(metadata.read_text())
           data["geode"] = "6.1.0"
           data["version"] = "v1.0.2"
-          data["gd"] = {k: "2.2091" for k in ("win", "android", "mac", "ios")}
-          p.write_text(json.dumps(data, indent=2) + "\n")
-          p = Path("src/utils/Utils.cpp")
-          s = p.read_text()
-          old = [
-              "0x??????"
-          ]
-          start = s.find("static_assert(GEODE_COMP_GD_VERSION")
-          if start == -1:
-              raise SystemExit("Could not locate the original GDPS detection block")
-          # Replace the original version-specific address block with verified 2.2091 offsets.
-          marker = "static_assert(GEODE_COMP_GD_VERSION"
-          a = s.rfind("static", 0, start)
-          if a == -1:
-              raise SystemExit("Could not locate the GDPS detection declaration")
-          b = s.find(");", start)
-          if b == -1:
-              raise SystemExit("Could not locate the end of the GDPS detection block")
-          replacement = """static_assert(GEODE_COMP_GD_VERSION == 22091, "Incompatible GD version for GDPS check");
+          data["gd"] = {key: "2.2091" for key in ("win", "android", "mac", "ios")}
+          data["dependencies"] = {
+              key: value for key, value in data.get("dependencies", {}).items()
+              if key != "km7dev.server_api"
+          }
+          metadata.write_text(json.dumps(data, indent=2) + "\\n")
 
-          return std::string(reinterpret_cast<const char *>(base::get() +
-              GEODE_WINDOWS(0x758A88)
-              GEODE_ARM_MAC(0x946e1e)
-              GEODE_INTEL_MAC(0xa5c98d)
-              GEODE_ANDROID64(0x11483C0)
-              GEODE_ANDROID32(0xB9D75A)
-              GEODE_IOS(0x7f1da1)
-          ), 0, 34"""
-          s = s[:a] + replacement + s[b+1:]
-          p.write_text(s)
+          Path("src/utils/Utils.cpp").write_text(r'''#include "Utils.hpp"
+          #include <string>
+
+          using namespace geode::prelude;
+
+          bool Utils::isOnGdps() {
+              static const bool isOnGdps = []() -> bool {
+                  static_assert(GEODE_COMP_GD_VERSION == 22091, "Incompatible GD version for GDPS check");
+                  auto const* serverUrl = reinterpret_cast<const char*>(base::get() +
+                      GEODE_WINDOWS(0x758A88)
+                      GEODE_ARM_MAC(0x946e1e)
+                      GEODE_INTEL_MAC(0xa5c98d)
+                      GEODE_ANDROID64(0x11483C0)
+                      GEODE_ANDROID32(0xB9D75A)
+                      GEODE_IOS(0x7f1da1)
+                  );
+                  std::string url(serverUrl, 34);
+                  return url.find("://www.boomlings.com/database") == std::string::npos;
+              }();
+              return isOnGdps;
+          }
+          ''')
           PY
       - name: Build mod
         uses: geode-sdk/build-geode-mod@main
@@ -91,6 +91,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Rate-Button-2.2091-${{ matrix.name }}
-          path: build/*.geode
+          path: "**/*.geode"
           if-no-files-found: error
-
