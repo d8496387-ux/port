@@ -57,7 +57,7 @@ jobs:
               key: value for key, value in data.get("dependencies", {}).items()
               if key != "km7dev.server_api"
           }
-          metadata.write_text(json.dumps(data, indent=2) + "\\n")
+          metadata.write_text(json.dumps(data, indent=2) + "\n")
 
           Path("src/utils/Utils.cpp").write_text(r'''#include "Utils.hpp"
           #include <string>
